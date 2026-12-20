@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Cuidado: possível golpe</title>
+<style>
+  @font-face { font-family: "Fyro Sans Text"; font-weight: 400; src: url("../fonte/FyroSansText-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Fyro Sans Text"; font-weight: 700; src: url("../fonte/FyroSansText-Bold.woff2") format("woff2"); }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #151922; color: #F0F3F8; font: 16px "Fyro Sans Text", system-ui, sans-serif; }
+  main { max-width: 560px; padding: 24px; }
+  h1 { color: #d9624f; font-size: 26px; }
+  button { font: inherit; padding: 10px 16px; border: 0; border-radius: 8px; cursor: pointer; margin-right: 8px; }
+  #voltar { background: #c98a4b; color: #111214; }
+  #abrir { background: transparent; color: #9a9ca3; }
+</style>
+<main>
+  <h1>Cuidado: este site foi denunciado como golpe</h1>
+  <p><strong id="site"></strong> está na lista Bizu Golpes BR. Não digite senhas, dados do cartão nem faça Pix.</p>
+  <button id="voltar">Sair daqui</button><button id="abrir">Abrir mesmo assim</button>
+</main>
+<script src="aviso.js"></script>
+</html>
