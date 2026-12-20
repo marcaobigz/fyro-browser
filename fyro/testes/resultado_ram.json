@@ -1,0 +1,54 @@
+{
+ "electron": [
+  {
+   "vazio": 387,
+   "com_abas": 1045,
+   "processos": 15,
+   "abas_ok": 8
+  },
+  {
+   "vazio": 216,
+   "com_abas": 914,
+   "processos": 14,
+   "abas_ok": 8
+  },
+  {
+   "vazio": 218,
+   "com_abas": 891,
+   "processos": 14,
+   "abas_ok": 8
+  },
+  {
+   "vazio": 242,
+   "com_abas": 751,
+   "processos": 14,
+   "abas_ok": 8
+  }
+ ],
+ "prototipo": [
+  {
+   "vazio": 290,
+   "com_abas": 1023,
+   "processos": 20,
+   "abas_ok": 8
+  },
+  {
+   "vazio": 154,
+   "com_abas": 890,
+   "processos": 19,
+   "abas_ok": 8
+  },
+  {
+   "vazio": 158,
+   "com_abas": 886,
+   "processos": 19,
+   "abas_ok": 8
+  },
+  {
+   "vazio": 143,
+   "com_abas": 889,
+   "processos": 20,
+   "abas_ok": 8
+  }
+ ]
+}

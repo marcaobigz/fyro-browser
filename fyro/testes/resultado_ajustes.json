@@ -1,0 +1,247 @@
+{
+ "sem escudo": [
+  {
+   "total": 1393,
+   "abas": 8,
+   "partes": {
+    "navegador": 72,
+    "gpu-process": 87,
+    "utility": 24,
+    "renderer": 1197,
+    "extensoes": 13
+   }
+  },
+  {
+   "total": 1350,
+   "abas": 8,
+   "partes": {
+    "navegador": 72,
+    "gpu-process": 100,
+    "utility": 25,
+    "renderer": 1142,
+    "extensoes": 11
+   }
+  },
+  {
+   "total": 1320,
+   "abas": 8,
+   "partes": {
+    "navegador": 70,
+    "gpu-process": 99,
+    "utility": 25,
+    "renderer": 1113,
+    "extensoes": 13
+   }
+  }
+ ],
+ "padrao": [
+  {
+   "total": 1083,
+   "abas": 8,
+   "partes": {
+    "navegador": 59,
+    "gpu-process": 99,
+    "utility": 18,
+    "renderer": 867,
+    "extensoes": 40
+   }
+  },
+  {
+   "total": 1056,
+   "abas": 8,
+   "partes": {
+    "navegador": 62,
+    "gpu-process": 99,
+    "utility": 17,
+    "renderer": 839,
+    "extensoes": 39
+   }
+  },
+  {
+   "total": 1067,
+   "abas": 8,
+   "partes": {
+    "navegador": 64,
+    "gpu-process": 99,
+    "utility": 17,
+    "renderer": 845,
+    "extensoes": 42
+   }
+  }
+ ],
+ "6 abas dormindo": [
+  {
+   "total": 358,
+   "abas": 8,
+   "partes": {
+    "navegador": 55,
+    "gpu-process": 67,
+    "utility": 17,
+    "renderer": 177,
+    "extensoes": 42
+   }
+  },
+  {
+   "total": 368,
+   "abas": 8,
+   "partes": {
+    "navegador": 57,
+    "gpu-process": 69,
+    "utility": 17,
+    "renderer": 186,
+    "extensoes": 39
+   }
+  },
+  {
+   "total": 371,
+   "abas": 8,
+   "partes": {
+    "navegador": 58,
+    "gpu-process": 72,
+    "utility": 17,
+    "renderer": 185,
+    "extensoes": 39
+   }
+  }
+ ],
+ "modo fraco do Chromium": [
+  {
+   "total": 1046,
+   "abas": 8,
+   "partes": {
+    "navegador": 62,
+    "gpu-process": 98,
+    "utility": 17,
+    "renderer": 829,
+    "extensoes": 40
+   }
+  },
+  {
+   "total": 1087,
+   "abas": 8,
+   "partes": {
+    "navegador": 60,
+    "gpu-process": 98,
+    "utility": 17,
+    "renderer": 872,
+    "extensoes": 40
+   }
+  },
+  {
+   "total": 1040,
+   "abas": 8,
+   "partes": {
+    "navegador": 63,
+    "gpu-process": 94,
+    "utility": 17,
+    "renderer": 826,
+    "extensoes": 40
+   }
+  }
+ ],
+ "limite 4 processos": [
+  {
+   "total": 1035,
+   "abas": 8,
+   "partes": {
+    "navegador": 60,
+    "gpu-process": 94,
+    "utility": 17,
+    "renderer": 825,
+    "extensoes": 39
+   }
+  },
+  {
+   "total": 1050,
+   "abas": 8,
+   "partes": {
+    "navegador": 61,
+    "gpu-process": 99,
+    "utility": 17,
+    "renderer": 834,
+    "extensoes": 39
+   }
+  },
+  {
+   "total": 1085,
+   "abas": 8,
+   "partes": {
+    "navegador": 64,
+    "gpu-process": 99,
+    "utility": 17,
+    "renderer": 860,
+    "extensoes": 45
+   }
+  }
+ ],
+ "por site": [
+  {
+   "total": 1094,
+   "abas": 8,
+   "partes": {
+    "navegador": 61,
+    "gpu-process": 94,
+    "utility": 17,
+    "renderer": 883,
+    "extensoes": 39
+   }
+  },
+  {
+   "total": 1101,
+   "abas": 8,
+   "partes": {
+    "navegador": 63,
+    "gpu-process": 96,
+    "utility": 17,
+    "renderer": 886,
+    "extensoes": 39
+   }
+  },
+  {
+   "total": 1067,
+   "abas": 8,
+   "partes": {
+    "navegador": 63,
+    "gpu-process": 99,
+    "utility": 17,
+    "renderer": 846,
+    "extensoes": 42
+   }
+  }
+ ],
+ "JavaScript economico": [
+  {
+   "total": 1030,
+   "abas": 8,
+   "partes": {
+    "navegador": 62,
+    "gpu-process": 100,
+    "utility": 17,
+    "renderer": 814,
+    "extensoes": 37
+   }
+  },
+  {
+   "total": 1046,
+   "abas": 8,
+   "partes": {
+    "navegador": 63,
+    "gpu-process": 99,
+    "utility": 18,
+    "renderer": 829,
+    "extensoes": 37
+   }
+  },
+  {
+   "total": 1039,
+   "abas": 8,
+   "partes": {
+    "navegador": 64,
+    "gpu-process": 96,
+    "utility": 17,
+    "renderer": 822,
+    "extensoes": 40
+   }
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+[package]
+name = "fyro_escudo"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "Motor do escudo do Fyro: adblock-rust com uma interface C para o navegador."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+adblock = { version = "0.13.7", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
