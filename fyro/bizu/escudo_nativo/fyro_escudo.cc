@@ -257,10 +257,6 @@ GURL ComoDados(const std::string& json) {
   return GURL("data:application/json;base64," + base::Base64Encode(json));
 }
 
-std::string Json(base::DictValue d) {
-  return base::WriteJson(d).value_or("{}");
-}
-
 // Limite de rede do modo Gamer. O serviço de rede do Fyro põe todo pedido sem
 // DevTools nesse perfil de limite (veja modos.py), então as condições valem
 // para o navegador inteiro, somadas entre as abas.
@@ -287,8 +283,28 @@ bool JogoAberto() {
 #endif
 }
 
-// A extensão avisa quando a pessoa quer que o Fyro recue ao abrir um jogo.
+// Ligado quando o Fyro recua por causa de um jogo.
 bool g_jogo_ativo = false;
+
+// Relatório de economia: pedidos bloqueados e bytes poupados (estimativa).
+int64_t g_bloqueados = 0;
+int64_t g_bytes_poupados = 0;
+std::map<int, int> g_bloqueados_na_aba;  // desde que a página abriu
+
+// Tamanho médio de um arquivo bloqueado, por tipo (valores conservadores, os
+// mesmos do Bizu).
+int64_t BytesEstimados(WebRequestResourceType tipo) {
+  switch (tipo) {
+    case WebRequestResourceType::SCRIPT: return 20 * 1024;
+    case WebRequestResourceType::SUB_FRAME: return 30 * 1024;
+    case WebRequestResourceType::IMAGE: return 8 * 1024;
+    case WebRequestResourceType::MEDIA: return 150 * 1024;
+    case WebRequestResourceType::STYLESHEET: return 5 * 1024;
+    case WebRequestResourceType::FONT: return 15 * 1024;
+    case WebRequestResourceType::PING: return 512;
+    default: return 1024;
+  }
+}
 
 #if BUILDFLAG(IS_WIN)
 // Um "job" do Windows por aba, cada um com um teto de CPU. O processo da aba já
@@ -413,78 +429,6 @@ int Responder(content::BrowserContext* contexto, const WebRequestInfo& r,
     return net::OK;
   }
 
-  // Ligar, desligar e consultar: só a extensão do escudo pergunta isso.
-  const bool da_extensao =
-      r.initiator && r.initiator->scheme() == "chrome-extension";
-  if (da_extensao && (caminho == "/pausa" || caminho == "/estado") &&
-      net::GetValueForKeyInQuery(r.url, "site", &valor)) {
-    const std::string site = base::ToLowerASCII(valor);
-    if (caminho == "/pausa" && !site.empty() && !e.pausados.erase(site)) {
-      e.pausados.insert(site);
-    }
-    base::DictValue d;
-    d.Set("pausado", Pausado(site));
-    d.Set("pronto", pronto);
-    d.Set("falhou", e.fase == Estado::kFalhou);
-    d.Set("versao_nova", e.versao_nova);
-    *new_url = ComoDados(Json(std::move(d)));
-    return net::OK;
-  }
-
-  PrefService* prefs =
-      contexto ? user_prefs::UserPrefs::Get(contexto) : nullptr;
-
-  // Jogo aberto? Com recuar=1, o limite de rede vale enquanto o jogo estiver
-  // aberto, mesmo fora do modo Gamer.
-  if (da_extensao && caminho == "/jogo" && prefs &&
-      prefs->FindPreference("fyro.rede_mbps")) {
-    // simular=1 só serve aos testes automáticos, que rodam sem tela.
-    const bool jogo = JogoAberto() ||
-                      (net::GetValueForKeyInQuery(r.url, "simular", &valor) &&
-                       valor == "1");
-    const bool recuar =
-        net::GetValueForKeyInQuery(r.url, "recuar", &valor) && valor == "1";
-    int cpu = 0;
-    if (!net::GetValueForKeyInQuery(r.url, "cpu", &valor) ||
-        !base::StringToInt(valor, &cpu) || cpu < 0 || cpu > 100) {
-      cpu = 0;
-    }
-    const bool antes = g_jogo_ativo;
-    g_jogo_ativo = jogo && recuar;
-    if (antes != g_jogo_ativo) {
-      AplicarRede(contexto, prefs);
-    }
-    if (antes || g_jogo_ativo) {
-      RecuarCpu(g_jogo_ativo, cpu);
-    }
-    base::DictValue d;
-    d.Set("jogo", jogo);
-    d.Set("recuando", g_jogo_ativo);
-    *new_url = ComoDados(Json(std::move(d)));
-    return net::OK;
-  }
-
-  // Modo do navegador (Default, Gamer, Clean, Work): ler e trocar. O
-  // ThemeService aplica a cor e o resto quando a preferência muda.
-  if (da_extensao && caminho == "/modo" && prefs &&
-      prefs->FindPreference("fyro.modo")) {
-    if (net::GetValueForKeyInQuery(r.url, "nome", &valor) &&
-        (valor == "default" || valor == "gamer" || valor == "clean" ||
-         valor == "work")) {
-      prefs->SetString("fyro.modo", valor);
-    }
-    int mbps = 0;
-    if (net::GetValueForKeyInQuery(r.url, "rede", &valor) &&
-        base::StringToInt(valor, &mbps) && mbps >= 0 && mbps <= 1000) {
-      prefs->SetInteger("fyro.rede_mbps", mbps);
-    }
-    AplicarRede(contexto, prefs);
-    base::DictValue d;
-    d.Set("modo", prefs->GetString("fyro.modo"));
-    d.Set("rede", prefs->GetInteger("fyro.rede_mbps"));
-    *new_url = ComoDados(Json(std::move(d)));
-    return net::OK;
-  }
   return net::ERR_BLOCKED_BY_CLIENT;
 }
 
@@ -746,6 +690,7 @@ int AoPedir(content::BrowserContext* contexto,
   if (r.web_request_type == WebRequestResourceType::MAIN_FRAME) {
     if (r.frame_data.tab_id >= 0) {
       e.site_da_aba[r.frame_data.tab_id] = Site(r.url);
+      g_bloqueados_na_aba.erase(r.frame_data.tab_id);
     }
     return net::OK;  // a página em si nunca é bloqueada
   }
@@ -768,6 +713,13 @@ int AoPedir(content::BrowserContext* contexto,
       e.motor.motor, r.url.spec().c_str(),
       origem.is_valid() ? origem.spec().c_str() : "",
       WebRequestResourceTypeToString(r.web_request_type), &nova);
+  if (resposta == kBloqueia || resposta == kRedireciona) {
+    ++g_bloqueados;
+    g_bytes_poupados += BytesEstimados(r.web_request_type);
+    if (r.frame_data.tab_id >= 0) {
+      ++g_bloqueados_na_aba[r.frame_data.tab_id];
+    }
+  }
   if (nova) {
     const GURL destino(nova);
     e.motor.soltar(nova);
@@ -777,6 +729,66 @@ int AoPedir(content::BrowserContext* contexto,
     }
   }
   return resposta == kBloqueia ? net::ERR_BLOCKED_BY_CLIENT : net::OK;
+}
+
+int BloqueadosNaAba(int aba) {
+  auto i = g_bloqueados_na_aba.find(aba);
+  return i == g_bloqueados_na_aba.end() ? 0 : i->second;
+}
+
+std::string VersaoNova() {
+  return Est().versao_nova;
+}
+
+bool Pronto() {
+  return Est().fase == Estado::kPronto;
+}
+
+bool SitePausado(const std::string& site) {
+  return Pausado(base::ToLowerASCII(site));
+}
+
+bool AlternarPausa(const std::string& site) {
+  const std::string s = base::ToLowerASCII(site);
+  if (!s.empty() && !Est().pausados.erase(s)) {
+    Est().pausados.insert(s);
+  }
+  return Pausado(s);
+}
+
+bool JogoNaTela() {
+  return JogoAberto() || base::CommandLine::ForCurrentProcess()->HasSwitch(
+                             "fyro-simular-jogo");  // só para os testes
+}
+
+void Recuar(content::BrowserContext* contexto, bool recuar, int cpu) {
+  const bool antes = g_jogo_ativo;
+  g_jogo_ativo = recuar;
+  PrefService* prefs =
+      contexto ? user_prefs::UserPrefs::Get(contexto) : nullptr;
+  if (antes != g_jogo_ativo && prefs &&
+      prefs->FindPreference("fyro.rede_mbps")) {
+    AplicarRede(contexto, prefs);
+  }
+  if (antes || g_jogo_ativo) {
+    RecuarCpu(g_jogo_ativo, cpu < 0 || cpu > 100 ? 0 : cpu);
+  }
+}
+
+void AplicarRedeDoModo(content::BrowserContext* contexto) {
+  PrefService* prefs =
+      contexto ? user_prefs::UserPrefs::Get(contexto) : nullptr;
+  if (prefs && prefs->FindPreference("fyro.rede_mbps")) {
+    AplicarRede(contexto, prefs);
+  }
+}
+
+int64_t Bloqueados() {
+  return g_bloqueados;
+}
+
+int64_t BytesPoupados() {
+  return g_bytes_poupados;
 }
 
 }  // namespace extensions::fyro_escudo

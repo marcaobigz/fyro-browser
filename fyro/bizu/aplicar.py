@@ -73,85 +73,6 @@ TEXTOS = {
     ],
 }
 
-# Escudo e painel vêm dentro do navegador como componentes (como o leitor de PDF):
-# não aparecem em chrome://extensions e não podem ser desligados nem removidos.
-COMPONENTES = """  if (should_disable_background_extensions) {
-    return;
-  }
-
-  // Fyro: escudo e painel, na pasta "extensoes" da versao (instalado) ou ao
-  // lado do chrome.exe (zip).
-  for (int chave : {base::DIR_MODULE, base::DIR_EXE}) {
-    base::FilePath base_dir;
-    if (!base::PathService::Get(chave, &base_dir) ||
-        !base::PathExists(base_dir.AppendASCII("extensoes"))) {
-      continue;
-    }
-    for (const char* nome : {"escudo", "painel"}) {
-      const base::FilePath pasta =
-          base_dir.AppendASCII("extensoes").AppendASCII(nome);
-      std::string erro;
-      std::optional<base::DictValue> manifesto =
-          file_util::LoadManifest(pasta, &erro);
-      if (manifesto) {
-        Add(std::move(*manifesto), pasta, /*skip_allowlist=*/true);
-      } else {
-        LOG(ERROR) << "Fyro: " << nome << ": " << erro;
-      }
-    }
-    break;
-  }
-"""
-TEXTOS["chrome/browser/extensions/component_loader.cc"] = [
-    ('#include "base/path_service.h"', '#include "base/path_service.h"\n#include "base/base_paths.h"'),
-    ("""  if (should_disable_background_extensions) {
-    return;
-  }
-""", COMPONENTES),
-]
-
-# Os botões do escudo e do painel já vêm fixados na barra (uma vez).
-FYRO_FIXAR = """  // Fyro: escudo e painel (componentes) aparecem fixados na barra uma vez;
-  // se a pessoa desafixar, fica desafixado.
-  auto fyro_fixar = [this](const ActionId& id) {
-    if (profile_->IsOffTheRecord()) {
-      return;
-    }
-    const extensions::Extension* ext =
-        extensions::ExtensionRegistry::Get(profile_)
-            ->enabled_extensions()
-            .GetByID(id);
-    bool feito = false;
-    if (!ext ||
-        !extensions::Manifest::IsComponentLocation(ext->location()) ||
-        (extension_prefs_->ReadPrefAsBoolean(id, "fyro_fixado", &feito) &&
-         feito)) {
-      return;
-    }
-    extension_prefs_->UpdateExtensionPref(id, "fyro_fixado", base::Value(true));
-    if (!IsActionPinned(id)) {
-      SetActionVisibility(id, true);
-    }
-  };
-"""
-TEXTOS["chrome/browser/ui/toolbar/toolbar_actions_model.cc"] = [
-    ("""  UpdateAndNotifyPinnedActionIdsChanged();
-}
-
-void ToolbarActionsModel::RemoveAction(""",
-     """  UpdateAndNotifyPinnedActionIdsChanged();
-""" + FYRO_FIXAR + """  fyro_fixar(action_id);
-}
-
-void ToolbarActionsModel::RemoveAction("""),
-    ("""  pinned_action_ids_ = GetFilteredPinnedActionIds();
-""", """  pinned_action_ids_ = GetFilteredPinnedActionIds();
-""" + FYRO_FIXAR + """  for (const ActionId& id : std::vector<ActionId>(action_ids_.begin(), action_ids_.end())) {
-    fyro_fixar(id);
-  }
-"""),
-]
-
 # Economia: recursos do Chromium que vêm desligados e o Fyro liga.
 TEXTOS["components/performance_manager/features.cc"] = [
     ("BASE_FEATURE(kInfiniteTabsFreezing, base::FEATURE_DISABLED_BY_DEFAULT);",
@@ -187,8 +108,8 @@ TEXTOS["third_party/search_engines_data/resources/definitions/prepopulated_engin
 # Versão do Fyro: o 4º número do Chromium vezes 100, mais a revisão do Fyro.
 # Assim cada lançamento do Fyro é maior que o anterior, mesmo sem trocar o
 # Chromium, e o instalador e o atualizador aceitam a troca.
-FYRO_VERSAO = "1.0"
-FYRO_REVISAO = 1
+FYRO_VERSAO = "1.1"
+FYRO_REVISAO = 2
 TEXTOS["chrome/VERSION"] = [("PATCH=58\n", f"PATCH={58 * 100 + FYRO_REVISAO}\n")]
 
 # Identificadores do Windows próprios do Bizu, para não colidir com o Chromium.
@@ -320,21 +241,7 @@ def traducoes_extras():
     return feitas
 
 
-EXTENSOES = {  # pasta embutida -> (origem, o que não levar)
-    "escudo": (BIZU.parent / "escudo", {"node_modules"}),
-    "painel": (BIZU.parent / "extensao", set()),
-}
 RELEASE = "chrome/installer/mini_installer/chrome.release"
-
-
-def copiar_extensoes(destino):
-    """Copia as extensões para destino/extensoes; devolve os arquivos copiados."""
-    alvo = Path(destino) / "extensoes"
-    if alvo.exists():
-        shutil.rmtree(alvo)
-    for nome, (fonte, ignorar) in EXTENSOES.items():
-        shutil.copytree(fonte, alvo / nome, ignore=lambda d, itens: [i for i in itens if i in ignorar])
-    return sorted(p.relative_to(destino) for p in alvo.rglob("*") if p.is_file())
 
 
 def main():
@@ -345,8 +252,10 @@ def main():
         if tlb.stat().st_size == 0:
             tlb.unlink()
     # Arquivos que o Fyro mudava antes e não muda mais: voltam ao original.
+    # As extensões do escudo e do painel viraram partes do navegador.
     for rel in ("chrome/browser/extensions/extension_service.cc",
-                "chrome/browser/extensions/standard_management_policy_provider.cc"):
+                "chrome/browser/extensions/standard_management_policy_provider.cc",
+                "chrome/browser/ui/toolbar/toolbar_actions_model.cc"):
         o = ORIGINAL / rel
         if o.exists() and o.read_bytes() != (SRC / rel).read_bytes():
             shutil.copy(o, SRC / rel)
@@ -366,15 +275,19 @@ def main():
     # Extensões no instalador: copia para a pasta da compilação e lista no chrome.release.
     saida = SRC / "out" / "Default"
     if saida.exists():
-        arquivos = copiar_extensoes(saida)
-        pastas = sorted({a.parent for a in arquivos})
-        linhas = ["", "# Fyro: extensoes embutidas, na pasta da versao."]
-        # Na pasta da versão: o instalador só leva chrome.exe e essa pasta.
-        linhas += [f"{p.as_posix().replace('/', chr(92))}\\*.*: %(VersionDir)s\\{p.as_posix().replace('/', chr(92))}\\" for p in pastas]
+        # As antigas extensões não vão mais (viraram partes do navegador).
+        shutil.rmtree(saida / "extensoes", ignore_errors=True)
+        linhas = []
         # Escudo nativo: a DLL do motor e as listas, também na pasta da versão.
         sys.path.insert(0, str(BIZU))
         import escudo_nativo
         escudo_nativo.copiar_para(saida)
+        # Ferramentas nativas: a página do painel (chrome://fyro).
+        import nativo
+        pagina = nativo.copiar_pagina(saida)
+        linhas += ["", "# Fyro: pagina do painel (chrome://fyro)."]
+        linhas += [f"{p.as_posix().replace('/', chr(92))}\\*.*: %(VersionDir)s\\{p.as_posix().replace('/', chr(92))}\\"
+                   for p in sorted({a.parent for a in pagina})]
         linhas += ["", "# Fyro: escudo nativo (motor em Rust e listas).",
                    "fyro_escudo.dll: %(VersionDir)s\\",
                    "escudo-listas\\*.*: %(VersionDir)s\\escudo-listas\\"]
@@ -395,6 +308,8 @@ def main():
     escudo_nativo.aplicar(SRC, original)
     import modos
     modos.aplicar(SRC, original)
+    import nativo
+    nativo.aplicar(SRC, original)
     mensagens, idiomas = marca_nas_mensagens()
     print(f"traduções do Fyro em pt-BR: {traducoes_extras()}")
     print(f"nome e pastas: {len(TEXTOS)} arquivos; ícones: {len(ICONES_DESTINO)}; "

@@ -16,6 +16,17 @@ TROCAS = {
 }""", """  registry->RegisterStringPref(prefs::kSavedLocalTheme, "");
   registry->RegisterStringPref("fyro.modo", "default");  // Fyro: modo atual
   registry->RegisterIntegerPref("fyro.rede_mbps", 0);  // Fyro: limite de rede do Gamer
+  // Fyro: ferramentas nativas (chrome/browser/ui/webui/fyro/fyro_ui.cc).
+  registry->RegisterIntegerPref("fyro.dormir_min", 30);
+  registry->RegisterIntegerPref("fyro.limite_ram_mb", 0);
+  registry->RegisterBooleanPref("fyro.pc_fraco", false);
+  registry->RegisterBooleanPref("fyro.pc_fraco_visto", false);
+  registry->RegisterBooleanPref("fyro.jogo_auto", true);
+  registry->RegisterIntegerPref("fyro.jogo_cpu", 25);
+  registry->RegisterListPref("fyro.acordados");
+  registry->RegisterDictionaryPref("fyro.economia");
+  registry->RegisterDictionaryPref("fyro.relatorio_jogo");
+  registry->RegisterBooleanPref("fyro.painel_fixado", false);
 }"""),
         ("""void ThemeService::Init() {
   theme_helper_->DCheckCalledOnValidSequence();

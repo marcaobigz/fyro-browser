@@ -1,4 +1,4 @@
-"""Monta o zip do Fyro: o navegador compilado mais as extensões embutidas.
+"""Monta o zip do Fyro: o navegador compilado, o motor do escudo e as páginas do painel.
 
 Uso: ferramentas\\py\\Scripts\\python.exe bizu\\empacotar.py
 Saída: saida\\fyro_<versão>_windows_x64.zip (e a pasta extraída ao lado, para testar).
@@ -9,10 +9,6 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 BUILD = RAIZ / "compilar" / "build"
 SAIDA = RAIZ / "saida"
-EXTENSOES = {  # nome da pasta embutida -> pasta de origem, e o que não levar
-    "escudo": (RAIZ / "escudo", {"node_modules"}),
-    "painel": (RAIZ / "extensao", set()),
-}
 
 
 def main():
@@ -33,12 +29,11 @@ def main():
     interna = next((SAIDA / "_tmp").iterdir())
     shutil.move(str(interna), pasta)
     shutil.rmtree(SAIDA / "_tmp")
-    for nome_ext, (fonte, ignorar) in EXTENSOES.items():
-        shutil.copytree(fonte, pasta / "extensoes" / nome_ext,
-                        ignore=lambda d, itens: [i for i in itens if i in ignorar])
     sys.path.insert(0, str(RAIZ / "bizu"))
     import escudo_nativo
     escudo_nativo.copiar_para(pasta)  # motor do escudo e listas, ao lado do chrome.dll
+    import nativo
+    nativo.copiar_pagina(pasta)  # páginas do chrome://fyro
     arquivo = shutil.make_archive(str(SAIDA / nome), "zip", SAIDA, nome)
     instaladores = sorted(BUILD.glob("ungoogled-chromium_*_installer_x64.exe"),
                           key=lambda p: p.stat().st_mtime)

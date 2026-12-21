@@ -102,3 +102,18 @@ class Navegador:
         except ConnectionError:
             pass
         self.p.wait(30)
+
+
+def painel(nav):
+    """Abre chrome://fyro numa aba e devolve (sessão, pedir), em que pedir(msg, *args) conversa
+    com o navegador como o painel faz."""
+    v = json.load(urllib.request.urlopen(f"http://127.0.0.1:{nav.porta}/json/version"))
+    Sessao(v["webSocketDebuggerUrl"]).cmd("Target.createTarget", url="chrome://fyro/", background=True)
+    s = nav.achar("chrome://fyro/", "page")
+    for _ in range(40):
+        if s.js("return typeof window.fyroPedir === 'function'"):
+            break
+        time.sleep(0.25)
+    def pedir(msg, *args):
+        return s.js(f"return await fyroPedir({json.dumps(msg)}, ...{json.dumps(list(args))})")
+    return s, pedir
