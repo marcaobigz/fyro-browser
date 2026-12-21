@@ -2,7 +2,7 @@
 nova, baixa e roda o instalador (um de mentira, que só deixa uma marca), e troca
 as listas do escudo pelas baixadas. Uso: python testes/testar_atualizacao.py"""
 import http.server, json, os, pathlib, tempfile, threading, time
-from cdp import Navegador
+from cdp import Navegador, painel
 
 falhas = 0
 def confere(nome, ok, info=""):
@@ -40,16 +40,16 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
     os.environ["FYRO_TESTE_MARCA"] = str(marca)
     nav = Navegador(perfil, [f"--fyro-atualizacoes={BASE}/releases.json", f"--fyro-listas={BASE}/listas/"])
     try:
-        bg = nav.achar("src/escudo.js", "service_worker")
         pg = nav.achar("about:blank", "page")
+        _, pedir = painel(nav)
         pg.cmd("Page.navigate", url=f"{BASE}/pagina"); time.sleep(1)
         for _ in range(40):
-            estado = bg.js("return await (await fetch('https://fyro-escudo.invalid/estado?site=x')).json()")
-            if estado.get("versao_nova") and (pathlib.Path(perfil) / "escudo-listas" / "atualizado").exists():
+            versao = pedir("estado")["versaoNova"]
+            if versao and (pathlib.Path(perfil) / "escudo-listas" / "atualizado").exists():
                 break
             time.sleep(1)
         confere("acha a versão nova, baixa e roda o instalador", marca.exists() and "--do-not-launch-chrome" in marca.read_text(), marca.exists() and marca.read_text())
-        confere("avisa que a versão nova está pronta", estado.get("versao_nova") == "159.0.8154.999999", estado)
+        confere("avisa que a versão nova está pronta", versao == "159.0.8154.999999", versao)
         listas = sorted(p.name for p in (pathlib.Path(perfil) / "escudo-listas").glob("*.txt"))
         confere("listas baixadas na pasta do usuário", len(listas) == 8, listas)
         time.sleep(3)  # o motor é montado de novo com as listas novas

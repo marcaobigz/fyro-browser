@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>Fyro</title>
+<link rel="stylesheet" href="painel.css">
+<p id="versao" class="aviso" hidden></p>
+<h1>Escudo</h1>
+<p class="escudo"><span id="escudo-texto">...</span> <button id="escudo-botao" hidden></button></p>
+<h1>Modo</h1>
+<div class="modos" role="group" aria-label="Modo do navegador">
+  <button data-modo="default">Default</button>
+  <button data-modo="gamer">Gamer</button>
+  <button data-modo="clean">Clean</button>
+  <button data-modo="work">Work</button>
+</div>
+<p class="nota" id="modo-nota"></p>
+
+<h1>Jogo</h1>
+<label id="rede-linha">Limite de rede <select id="rede"></select></label>
+<label><input type="checkbox" id="autojogo"> Recuar sozinho quando um jogo abrir</label>
+<label>CPU de cada aba durante o jogo <select id="cpu"></select></label>
+<p class="nota" id="jogo-estado"></p>
+<p class="ping"><button id="ping">Medir ping</button> <span id="ping-valor"></span></p>
+<p class="nota" id="relatorio"></p>
+
+<h1>Memória</h1>
+<p class="total"><strong id="total">...</strong> em uso</p>
+<ul id="abas"></ul>
+<button id="pesada">Adormecer a aba mais pesada</button>
+
+<h1>Economia</h1>
+<label>Adormecer abas paradas há <select id="sleep"></select></label>
+<label>Limite de RAM <select id="limit"></select></label>
+<label><input type="checkbox" id="lowend"> Modo PC fraco</label>
+<label>Sites que nunca dormem <input id="acordados" placeholder="discord.com, spotify.com"></label>
+<button id="agora">Conferir agora</button>
+
+<h1>Sua economia</h1>
+<p class="nota" id="desde"></p>
+<dl class="economia">
+  <div><dt>Anúncios e rastreadores bloqueados</dt><dd id="e-bloqueados">0</dd></div>
+  <div><dt>Dados que você não baixou*</dt><dd id="e-dados">0 KB</dd></div>
+  <div><dt>Tempo de download poupado*</dt><dd id="e-tempo">0 s</dd></div>
+  <div><dt>RAM liberada por abas dormindo</dt><dd id="e-ram">0 MB</dd></div>
+</dl>
+<div class="acoes">
+  <button id="copiar" title="Copia um resumo, sem os sites visitados">Copiar para compartilhar</button>
+  <button id="zerar" class="leve" title="Começa a contar de novo a partir de hoje">Zerar</button>
+</div>
+<p class="nota">* Estimativa: tamanho médio de cada tipo de anúncio e internet de 10 Mbit/s.</p>
+
+<h1>Golpes</h1>
+<p class="nota"><span id="golpes">0</span> sites na lista de golpes</p>
+<button id="denunciar" class="alerta" aria-expanded="false">Denunciar este site como golpe</button>
+<form id="denuncia" hidden>
+  <p>Site: <code id="d-site"></code></p>
+  <label>Tipo de golpe
+    <select id="d-tipo">
+      <option>Pix falso</option>
+      <option>Boleto falso ou adulterado</option>
+      <option>Banco ou carteira digital falsa</option>
+      <option>Loja falsa (não entrega)</option>
+      <option>Entrega / "taxa dos Correios"</option>
+      <option>Órgão do governo falso (CPF, multa, benefício)</option>
+      <option>Investimento ou renda fácil</option>
+      <option>Vaga de emprego falsa</option>
+      <option>Outro</option>
+    </select>
+  </label>
+  <label>Onde você recebeu o link?
+    <select id="d-canal">
+      <option>SMS</option>
+      <option>WhatsApp ou Telegram</option>
+      <option>E-mail</option>
+      <option>Anúncio em rede social</option>
+      <option>Resultado de busca (Google, Bing...)</option>
+      <option>Outro</option>
+    </select>
+  </label>
+  <label>Como é o golpe? (opcional)
+    <textarea id="d-texto" maxlength="1000" rows="3" placeholder="Ex.: finge ser o banco e pede para fazer um Pix"></textarea>
+  </label>
+  <p class="nota">Não escreva seu nome, CPF, telefone ou dados do cartão: a denúncia fica pública.</p>
+  <button type="submit">Enviar denúncia anônima</button>
+  <p class="nota" id="d-status" role="status"></p>
+  <p class="nota">Vai só o domínio do site (nunca o link inteiro) e o que você escreveu, sem seu nome nem conta. Uma pessoa confere antes de o site entrar na lista. Tem conta no GitHub? <a href="#" id="d-github">Denuncie por lá</a>.</p>
+</form>
+<script type="module" src="painel.js"></script>
+</html>

@@ -1,6 +1,7 @@
-"""Testa a extensão do Bizu no ungoogled-chromium de verdade. Uso: python testes/testar.py"""
-import os, http.server, tempfile, threading, time
-from cdp import Navegador, RAIZ
+"""Testa as ferramentas nativas do Fyro (chrome://fyro): memória das abas, abas dormindo,
+economia e aviso de golpe. Uso: python testes/testar.py"""
+import http.server, tempfile, threading, time
+from cdp import Navegador, painel
 
 falhas = 0
 def confere(nome, ok, info=""):
@@ -19,55 +20,47 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{srv.server_port}"
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
-    ext = RAIZ / "extensao"
-    nav = Navegador(perfil, [] if os.environ.get("BIZU_EMBUTIDAS") else [f"--load-extension={ext}"])
+    nav = Navegador(perfil, [])
     try:
-        sw = nav.achar("fundo.js", "service_worker")
-        time.sleep(4)
-        ident = sw.js("return chrome.runtime.id")
-        print("versão:", sw.js("return navigator.userAgent"))
-        confere("lista de golpes carregada", sw.js("return (await chrome.declarativeNetRequest.getDynamicRules()).length") >= 1,
-                sw.js("return (await chrome.storage.local.get('scamCount')).scamCount"))
-        sw.js(f"for (const p of ['a','b']) await chrome.tabs.create({{url:'{base}/'+p, active:false}}); await chrome.tabs.create({{url:chrome.runtime.getURL('painel/painel.html')}});")
-        painel = nav.achar("painel/painel.html")
-        time.sleep(4)
-        estado = painel.js("return (await chrome.runtime.sendMessage({tipo:'estado'})).value")
-        abas = {a["title"]: a for a in estado["tabs"]}
-        print(abas)
-        confere("mede a RAM de cada aba", all((abas[t]["mb"] or 0) > 40 for t in ("/a", "/b")), f"total {estado['totalMb']} MB")
-        confere("painel mostra a lista", painel.js("return document.querySelectorAll('#abas li').length") >= 3)
+        pg = nav.achar("about:blank", "page")
+        print("versão:", pg.js("return navigator.userAgent"))
+        sessao, pedir = painel(nav)
+        confere("chrome://fyro abre o painel", sessao.js("return !!document.getElementById('abas')"))
+        confere("sem extensões instaladas", "extensoes" not in str(nav.alvos()) and
+                not any(a["url"].startswith("chrome-extension://") for a in nav.alvos()),
+                [a["url"] for a in nav.alvos()])
+        for p in ("a", "b"):
+            sessao.js(f"window.open('{base}/{p}')")
+        time.sleep(6)
+        estado = pedir("estado")
+        abas = {a["titulo"]: a for a in estado["abas"]}
+        confere("lista de golpes carregada", estado["golpes"] >= 1, estado["golpes"])
+        confere("mede a RAM de cada aba", all(abas.get(t, {}).get("mb", 0) > 40 for t in ("/a", "/b")),
+                {t: a["mb"] for t, a in abas.items()})
+        sessao.cmd("Page.bringToFront"); time.sleep(3)  # escondido, o painel não se atualiza
+        confere("painel mostra a lista", sessao.js("return document.querySelectorAll('#abas li').length") >= 3)
+        c = pedir("preferencias", {"dormir": 7, "limite": 999, "cpu": 10, "acordados": "www.Discord.com, x, https://spotify.com/a"})["config"]
+        confere("preferências: valor inválido é recusado", (c["dormir"], c["limite"], c["cpu"]) == (30, 0, 10), c)
+        confere("preferências: sites que nunca dormem", c["acordados"] == ["discord.com", "spotify.com"], c["acordados"])
+        sessao.cmd("Page.bringToFront")
+        antes = pedir("estado")["economia"].get("ram_mb", 0)
+        dormiu = [pedir("pesada"), pedir("pesada")]
+        time.sleep(1)
+        estado = pedir("estado")
+        dormindo = [a["titulo"] for a in estado["abas"] if a["dormindo"]]
+        confere("adormecer a mais pesada, duas vezes", dormiu == [True, True] and {"/a", "/b"} <= set(dormindo), (dormiu, dormindo))
+        confere("RAM liberada contada na economia", estado["economia"].get("ram_mb", 0) - antes > 80, estado["economia"])
+        confere("zerar a economia", pedir("zerarEconomia") and "ram_mb" not in pedir("estado")["economia"])
 
-        regras = painel.js("""
-          const {pickTabsToSleep:p} = await import('/lib/sleep-policy.js'); const now=1e9, m=60000;
-          const t=(id,min,o={})=>({id,active:false,sleeping:false,audible:false,lastActiveAt:now-min*m,memoryMb:300,...o});
-          const {effectiveRules:e,normalizeSettings:n}=await import('/lib/settings.js');
-          return [p([t(1,40),t(2,5),t(3,99,{active:true}),t(4,99,{audible:true})],{sleepAfterMinutes:30,ramLimitMb:null,totalMb:0},now),
-            p([t(1,10),t(2,20),t(3,1)],{sleepAfterMinutes:null,ramLimitMb:1000,totalMb:1200},now),
-            e({sleepAfterMinutes:30,ramLimitMb:null,lowEndMode:true}), n({ramLimitMb:7,sleepAfterMinutes:5})]""")
-        confere("regras: tempo, som e aba ativa", regras[0] == [1], regras[0])
-        confere("regras: limite de RAM adormece a mais antiga", regras[1] == [2], regras[1])
-        confere("regras: Modo PC fraco", regras[2] == {"sleepAfterMinutes": 5, "ramLimitMb": 1536})
-        confere("regras: valor inválido é recusado", regras[3] == {"sleepAfterMinutes": 5, "ramLimitMb": None, "lowEndMode": False, "autoGame": True, "keepAwake": [], "cpuLimitPct": 25}, regras[3])
-
-        # Finge que passaram 31 minutos para as abas a e b dormirem de verdade.
-        sw = nav.achar("fundo.js", "service_worker")
-        sw.js("const d=Date.now; Date.now=()=>d()+31*60000; return 1")
-        ids = painel.js("return (await chrome.runtime.sendMessage({tipo:'conferir'})).value")
-        dorm = painel.js("return (await chrome.tabs.query({discarded:true})).length")
-        confere("abas paradas dormem de verdade", dorm >= 2, f"{dorm} dormindo, ids {ids}")
-        livre = painel.js("return (await chrome.runtime.sendMessage({tipo:'estado'})).value")
-        confere("RAM liberada contada", livre["freedMb"] > 80, f"{livre['freedMb']} MB; total {estado['totalMb']} -> {livre['totalMb']} MB")
-
-        painel.js("await chrome.tabs.create({url:'http://www.golpe-teste.invalid/pagar?x=1'})")
-        aviso = nav.achar("aviso/aviso.html", "page")
+        sessao.js("window.open('http://www.golpe-teste.invalid/pagar?x=1')")
+        aviso = nav.achar("chrome://fyro/golpe", "page")
         time.sleep(1)
         confere("site de golpe abre o aviso", aviso.js("return document.getElementById('site').textContent") == "golpe-teste.invalid")
-        fora = painel.js("return (await chrome.runtime.sendMessage({tipo:'liberarGolpe',domain:'golpe-teste.invalid'})).value")
-        confere("só o aviso pode liberar", fora is False)
+        confere("só o aviso pode liberar", pedir("liberarGolpe", "golpe-teste.invalid") is False)
         aviso.js("document.getElementById('abrir').click()")
         time.sleep(2)
-        confere("'Abrir mesmo assim' libera", any(a["url"].startswith("http://golpe-teste.invalid") for a in nav.alvos()),
-                [a["url"] for a in nav.alvos() if a["type"] == "page"])
+        confere("'Abrir mesmo assim' libera", any("golpe-teste.invalid" in a["url"] and not a["url"].startswith("chrome:")
+                                                  for a in nav.alvos()), [a["url"] for a in nav.alvos() if a["type"] == "page"])
     finally:
         nav.fechar(); srv.shutdown()
 print("falhas:", falhas)
